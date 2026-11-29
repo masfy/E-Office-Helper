@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#059669" />
+    <meta name="description" content="Pilih tanggal. Copy aktivitas. Paste ke E-Office." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="E-Office" />
+
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+
+    <title>E-Office Activity Helper</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        overflow-x: hidden;
+      }
+      button {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .animate-spin-fast {
+        animation: spin 0.8s linear infinite;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-slate-50 text-slate-900 flex flex-col antialiased">
+    <!-- ==================================================================
+         HEADER
+         ================================================================== -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+      <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
+        <!-- Logo & Title -->
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+              E-Office Helper
+            </h1>
+            <p class="text-xs text-slate-500 hidden sm:block truncate">
+              Pilih tanggal. Copy aktivitas. Paste ke E-Office.
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <!-- PWA Install Button (Muncul otomatis di Android Chrome saat siap install) -->
+          <button
+            id="btn-install-pwa"
+            type="button"
+            class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] sm:text-xs font-semibold shadow-sm active:scale-95 transition-all"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Install</span>
+          </button>
+
+          <!-- Connection Status Badge (Klik untuk buka pengaturan URL) -->
+          <button
+            id="connection-badge"
+            type="button"
+            title="Pengaturan Google Sheets"
+            class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200 hover:opacity-90 transition-opacity"
+          >
+            <span id="connection-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+            <span id="connection-label" class="hidden sm:inline">Memuat...</span>
+          </button>
+
+          <!-- Workday Mode Switcher -->
+          <div
+            class="inline-flex items-center rounded-lg bg-slate-100 p-0.5 border border-slate-200"
+            role="group"
+            aria-label="Pengaturan mode hari kerja"
+          >
+            <button
+              id="btn-mode-5"
+              type="button"
+              class="px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-all bg-slate-900 text-white shadow-sm"
+            >
+              5 Hari
+            </button>
+            <button
+              id="btn-mode-6"
+              type="button"
+              class="px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900"
+            >
+              6 Hari
+            </button>
+          </div>
+
+          <!-- Reload Button -->
+          <button
+            id="btn-reload"
+            type="button"
+            aria-label="Muat ulang data"
+            title="Muat ulang data dari Google Sheets"
+            class="p-1.5 sm:p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50/50 active:scale-95 transition-all disabled:opacity-50"
+          >
+            <svg id="reload-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
+
+          <!-- Settings Button -->
+          <button
+            id="btn-settings"
+            type="button"
+            aria-label="Pengaturan URL Google Sheets"
+            title="Konfigurasi URL Google Apps Script"
+            class="p-1.5 sm:p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:scale-95 transition-all"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================================================================
+         MAIN CONTENT
+         ================================================================== -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-3.5 sm:py-6">
+      <!-- Warning Banner (Duplicate / Invalid Dates) -->
+      <div
+        id="warning-banner"
+        class="hidden mb-3.5 sm:mb-5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs sm:text-sm text-amber-900 flex items-start gap-2.5"
+      >
+        <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <div id="warning-content" class="space-y-1"></div>
+      </div>
+
+      <!-- Monthly Activity Target Dashboard (Min 40, Max 50) -->
+      <section
+        id="monthly-dashboard"
+        aria-label="Ringkasan Aktivitas Bulanan"
+        class="mb-3.5 sm:mb-5 bg-white rounded-2xl border border-slate-200 shadow-sm px-3.5 sm:px-5 py-3 sm:py-4"
+      ></section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+        <!-- ==============================================================
+             LEFT COLUMN: CALENDAR
+             ============================================================== -->
+        <section
+          id="calendar-section"
+          aria-label="Kalender Bulanan"
+          class="lg:col-span-5 scroll-mt-16 bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-5"
+        >
+          <!-- Calendar Top Controls -->
+          <div class="flex items-center justify-between gap-2 mb-3 sm:mb-4">
+            <div class="min-w-0">
+              <h2 id="calendar-title" class="text-base sm:text-lg font-bold text-slate-900 leading-tight truncate"></h2>
+              <p id="calendar-subtitle" class="text-[11px] sm:text-xs text-slate-500 mt-0.5"></p>
+            </div>
+            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              <button
+                id="btn-today"
+                type="button"
+                class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 active:scale-95 border border-emerald-200 rounded-lg transition-all"
+              >
+                Today
+              </button>
+              <button
+                id="btn-prev"
+                type="button"
+                aria-label="Bulan sebelumnya"
+                class="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-95 transition-all"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <button
+                id="btn-next"
+                type="button"
+                aria-label="Bulan berikutnya"
+                class="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-95 transition-all"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Day Headers -->
+          <div id="calendar-headers" class="grid grid-cols-7 gap-1 mb-1"></div>
+
+          <!-- Calendar Days Grid -->
+          <div id="calendar-grid" class="grid grid-cols-7 gap-1 sm:gap-1.5"></div>
+
+          <!-- Legend -->
+          <div class="mt-3 sm:mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1.5 text-[11px] sm:text-xs text-slate-500">
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded bg-emerald-600 inline-block"></span>
+              <span>Dipilih</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded border-2 border-emerald-500 inline-block"></span>
+              <span>Hari ini</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+              <span>Ada aktivitas</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded bg-slate-100 border border-slate-200 inline-block"></span>
+              <span>Libur</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             RIGHT COLUMN: ACTIVITY PANEL
+             ============================================================== -->
+        <section
+          id="activity-panel"
+          aria-label="Panel Aktivitas"
+          class="lg:col-span-7 scroll-mt-16 space-y-3 sm:space-y-4"
+        >
+          <!-- Selected Date Header -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-3.5 sm:px-5 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="min-w-0">
+              <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase tracking-wider">
+                Tanggal Terpilih
+              </p>
+              <h2 id="selected-date-title" class="text-base sm:text-xl font-bold text-slate-900 mt-0.5 leading-snug"></h2>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <div id="selected-date-badges" class="flex items-center gap-1.5 sm:gap-2"></div>
+              <button
+                id="btn-back-calendar"
+                type="button"
+                class="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 active:scale-95 transition-all"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <polyline points="18 15 12 9 6 15"></polyline>
+                </svg>
+                <span>Kalender</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic Activity Container (Loading / Error / Empty / 4 Cards) -->
+          <div id="activity-container" class="space-y-2.5 sm:space-y-3"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ==================================================================
+         FOOTER
+         ================================================================== -->
+    <footer class="mt-auto border-t border-slate-200 bg-white">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <p>
+          <span class="font-semibold text-slate-700">E-Office Activity Helper</span>
+          — Read-only viewer untuk Google Sheets
+        </p>
+        <p>Created by Mas Alfy - MfyTech</p>
+      </div>
+    </footer>
+
+    <!-- ==================================================================
+         SETTINGS MODAL (GOOGLE APPS SCRIPT URL)
+         ================================================================== -->
+    <div
+      id="settings-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-title"
+      class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+    >
+      <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <h2 id="settings-title" class="text-base font-bold text-slate-900">
+            Konfigurasi Google Sheets
+          </h2>
+          <button
+            id="btn-close-settings"
+            type="button"
+            aria-label="Tutup"
+            class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <form id="settings-form" class="p-4 sm:p-5 space-y-4">
+          <div>
+            <label for="input-api-url" class="block text-sm font-semibold text-slate-800 mb-1.5">
+              URL Web App Google Apps Script
+            </label>
+            <input
+              id="input-api-url"
+              type="url"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+            />
+            <p class="text-xs text-slate-500 mt-1.5">
+              Paste URL <code class="font-mono bg-slate-100 px-1 rounded">/exec</code> hasil deploy <code class="font-mono bg-slate-100 px-1 rounded">Code.gs</code>. Kosongkan untuk Mode Demo.
+            </p>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <button
+              id="btn-reset-demo"
+              type="button"
+              class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-2 rounded-lg hover:bg-slate-100"
+            >
+              Reset ke Demo
+            </button>
+            <div class="flex items-center gap-2">
+              <button
+                id="btn-cancel-settings"
+                type="button"
+                class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+              >
+                Simpan
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================================================================
+         TOAST NOTIFICATION
+         ================================================================== -->
+    <div
+      id="toast-wrapper"
+      role="status"
+      aria-live="polite"
+      class="hidden fixed bottom-5 right-5 left-5 sm:left-auto z-50 flex justify-center sm:justify-end pointer-events-none"
+    >
+      <div
+        id="toast-box"
+        class="pointer-events-auto inline-flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium bg-slate-900 text-white border-slate-700"
+      >
+        <span id="toast-icon"></span>
+        <span id="toast-message"></span>
+      </div>
+    </div>
+
+    <!-- ==================================================================
+         APPLICATION SCRIPT
+         ================================================================== -->
+    <script>
+      (function () {
+        "use strict";
+
+        // Opsional: isi URL default Apps Script di sini agar tidak perlu input manual di tiap HP
+        var DEFAULT_API_URL = "";
+
+        var STORAGE_KEY = "eoffice_activity_helper_prefs";
+        var MONTH_NAMES = [
+          "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+          "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+        ];
+        var DAY_HEADERS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+        var FULL_DAY_NAMES = [
+          "Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"
+        ];
+
+        // ------------------------------------------------------------------
+        // PWA SERVICE WORKER & INSTALL PROMPT
+        // ------------------------------------------------------------------
+        var deferredInstallPrompt = null;
+        var elBtnInstall = document.getElementById("btn-install-pwa");
+
+        if ("serviceWorker" in navigator) {
+          window.addEventListener("load", function () {
+            navigator.serviceWorker.register("/sw.js").catch(function (err) {
+              console.warn("[PWA] Registrasi Service Worker gagal:", err);
+            });
+          });
+        }
+
+        window.addEventListener("beforeinstallprompt", function (e) {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          if (elBtnInstall) elBtnInstall.classList.remove("hidden");
+        });
+
+        window.addEventListener("appinstalled", function () {
+          deferredInstallPrompt = null;
+          if (elBtnInstall) elBtnInstall.classList.add("hidden");
+          showToast("Aplikasi berhasil diinstall", "success");
+        });
+
+        if (elBtnInstall) {
+          elBtnInstall.addEventListener("click", function () {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.then(function () {
+              deferredInstallPrompt = null;
+              elBtnInstall.classList.add("hidden");
+            });
+          });
+        }
+
+        // ------------------------------------------------------------------
+        // DATE & STORAGE UTILITIES
+        // ------------------------------------------------------------------
+        function formatISODate(year, month, day) {
+          return (
+            year +
+            "-" +
+            String(month).padStart(2, "0") +
+            "-" +
+            String(day).padStart(2, "0")
+          );
+        }
+
+        function getTodayInfo() {
+          var now = new Date();
+          var y = now.getFullYear();
+          var m = now.getMonth() + 1;
+          var d = now.getDate();
+          return { year: y, month: m, day: d, iso: formatISODate(y, m, d) };
+        }
+
+        function isValidISODate(str) {
+          if (typeof str !== "string") return false;
+          var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str.trim());
+          if (!match) return false;
+          var y = Number(match[1]);
+          var m = Number(match[2]);
+          var d = Number(match[3]);
+          if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+          var dt = new Date(y, m - 1, d);
+          return (
+            dt.getFullYear() === y &&
+            dt.getMonth() === m - 1 &&
+            dt.getDate() === d
+          );
+        }
+
+        function parseISODate(iso) {
+          var parts = iso.split("-").map(Number);
+          return new Date(parts[0], parts[1] - 1, parts[2]);
+        }
+
+        function isWorkday(dateObj, mode) {
+          var day = dateObj.getDay();
+          if (day === 0) return false;
+          if (day === 6) return mode === 6;
+          return true;
+        }
+
+        function formatIndonesianDate(iso) {
+          if (!isValidISODate(iso)) return iso;
+          var dt = parseISODate(iso);
+          return (
+            FULL_DAY_NAMES[dt.getDay()] +
+            ", " +
+            dt.getDate() +
+            " " +
+            MONTH_NAMES[dt.getMonth()] +
+            " " +
+            dt.getFullYear()
+          );
+        }
+
+        function escapeHTML(str) {
+          return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+        }
+
+        function loadPrefs() {
+          try {
+            var raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return {};
+            var parsed = JSON.parse(raw);
+            return parsed && typeof parsed === "object" ? parsed : {};
+          } catch (e) {
+            return {};
+          }
+        }
+
+        function savePrefs() {
+          try {
+            localStorage.setItem(
+              STORAGE_KEY,
+              JSON.stringify({
+                workdayMode: state.workdayMode,
+                lastSelectedDate: state.selectedDate,
+                apiUrl: state.apiUrl
+              })
+            );
+          } catch (e) {
+            // Abaikan jika storage terbatas
+          }
+        }
+
+        function getDemoData(year, month) {
+          var items = [];
+          if (year === 2026 && month === 11) {
+            items.push({
+              date: "2026-11-30",
+              activities: [
+                "Melaksanakan koordinasi kegiatan sekolah.",
+                "Menyiapkan administrasi kegiatan.",
+                "Melakukan pendampingan pembelajaran.",
+                "Menyusun laporan hasil kegiatan."
+              ]
+            });
+          }
+          if (year === 2026 && month === 12) {
+            items.push({
+              date: "2026-12-01",
+              activities: [
+                "Melakukan monitoring kegiatan.",
+                "Melakukan evaluasi program.",
+                "Menyusun dokumentasi kegiatan.",
+                "Melakukan tindak lanjut hasil evaluasi."
+              ]
+            });
+          }
+          var today = getTodayInfo();
+          if (today.year === year && today.month === month) {
+            var exists = items.some(function (x) {
+              return x.date === today.iso;
+            });
+            if (!exists) {
+              items.push({
+                date: today.iso,
+                activities: [
+                  "Melaksanakan rapat koordinasi harian dan penjadwalan kegiatan.",
+                  "Menyiapkan dokumen pendukung:\n1. Daftar hadir\n2. Notulen rapat\n3. Dokumentasi",
+                  "Melakukan tindak lanjut surat masuk dan administrasi rutin.",
+                  ""
+                ]
+              });
+            }
+          }
+          return items;
+        }
+
+        // ------------------------------------------------------------------
+        // STATE
+        // ------------------------------------------------------------------
+        var today = getTodayInfo();
+        var savedPrefs = loadPrefs();
+        var initialSelected = isValidISODate(savedPrefs.lastSelectedDate)
+          ? savedPrefs.lastSelectedDate
+          : today.iso;
+        var initialDateObj = parseISODate(initialSelected);
+
+        var state = {
+          currentMonth: initialDateObj.getMonth() + 1,
+          currentYear: initialDateObj.getFullYear(),
+          selectedDate: initialSelected,
+          workdayMode: savedPrefs.workdayMode === 6 ? 6 : 5,
+          apiUrl:
+            typeof savedPrefs.apiUrl === "string" && savedPrefs.apiUrl.trim()
+              ? savedPrefs.apiUrl.trim()
+              : DEFAULT_API_URL,
+          activityMap: {},
+          loading: true,
+          error: null,
+          duplicateDates: [],
+          invalidRowCount: 0,
+          copiedSlot: null,
+          manualCopySlot: null
+        };
+
+        var toastTimer = null;
+        var copyResetTimer = null;
+
+        // ------------------------------------------------------------------
+        // DOM REFERENCES
+        // ------------------------------------------------------------------
+        var elConnectionBadge = document.getElementById("connection-badge");
+        var elConnectionDot = document.getElementById("connection-dot");
+        var elConnectionLabel = document.getElementById("connection-label");
+        var elBtnMode5 = document.getElementById("btn-mode-5");
+        var elBtnMode6 = document.getElementById("btn-mode-6");
+        var elBtnReload = document.getElementById("btn-reload");
+        var elReloadIcon = document.getElementById("reload-icon");
+        var elBtnSettings = document.getElementById("btn-settings");
+        var elSettingsModal = document.getElementById("settings-modal");
+        var elSettingsForm = document.getElementById("settings-form");
+        var elInputApiUrl = document.getElementById("input-api-url");
+        var elWarningBanner = document.getElementById("warning-banner");
+        var elWarningContent = document.getElementById("warning-content");
+        var elMonthlyDashboard = document.getElementById("monthly-dashboard");
+        var elCalendarSection = document.getElementById("calendar-section");
+        var elActivityPanel = document.getElementById("activity-panel");
+        var elCalendarTitle = document.getElementById("calendar-title");
+        var elCalendarSubtitle = document.getElementById("calendar-subtitle");
+        var elCalendarHeaders = document.getElementById("calendar-headers");
+        var elCalendarGrid = document.getElementById("calendar-grid");
+        var elSelectedDateTitle = document.getElementById("selected-date-title");
+        var elSelectedDateBadges = document.getElementById("selected-date-badges");
+        var elActivityContainer = document.getElementById("activity-container");
+        var elToastWrapper = document.getElementById("toast-wrapper");
+        var elToastBox = document.getElementById("toast-box");
+        var elToastIcon = document.getElementById("toast-icon");
+        var elToastMessage = document.getElementById("toast-message");
+
+        // ------------------------------------------------------------------
+        // TOAST & MODAL
+        // ------------------------------------------------------------------
+        function showToast(message, type) {
+          if (toastTimer) clearTimeout(toastTimer);
+          var isErr = type === "error";
+          elToastBox.className =
+            "pointer-events-auto inline-flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium " +
+            (isErr
+              ? "bg-rose-950 text-white border-rose-800"
+              : "bg-slate-900 text-white border-slate-700");
+          elToastIcon.innerHTML = isErr
+            ? '<svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
+            : '<svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
+          elToastMessage.textContent = message;
+          elToastWrapper.classList.remove("hidden");
+
+          toastTimer = setTimeout(function () {
+            elToastWrapper.classList.add("hidden");
+          }, 2800);
+        }
+
+        function openSettings() {
+          elInputApiUrl.value = state.apiUrl || "";
+          elSettingsModal.classList.remove("hidden");
+        }
+
+        function closeSettings() {
+          elSettingsModal.classList.add("hidden");
+        }
+
+        // ------------------------------------------------------------------
+        // DATA PROCESSING & FETCHING
+        // ------------------------------------------------------------------
+        function processRows(rows, targetYear, targetMonth) {
+          var map = {};
+          var duplicates = [];
+          var invalidCount = 0;
+
+          if (!Array.isArray(rows)) {
+            return { map: map, duplicates: duplicates, invalidCount: invalidCount };
+          }
+
+          for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            var rawDate =
+              row && typeof row.date === "string" ? row.date.trim() : "";
+            if (!isValidISODate(rawDate)) {
+              invalidCount++;
+              continue;
+            }
+
+            var parts = rawDate.split("-").map(Number);
+            if (parts[0] !== targetYear || parts[1] !== targetMonth) continue;
+
+            if (Object.prototype.hasOwnProperty.call(map, rawDate)) {
+              if (duplicates.indexOf(rawDate) === -1) duplicates.push(rawDate);
+              continue;
+            }
+
+            var rawActs = Array.isArray(row.activities) ? row.activities : [];
+            var normalized = [];
+            for (var s = 0; s < 4; s++) {
+              var v = rawActs[s];
+              normalized.push(
+                typeof v === "string" ? v : v != null ? String(v) : ""
+              );
+            }
+            map[rawDate] = normalized;
+          }
+
+          return { map: map, duplicates: duplicates, invalidCount: invalidCount };
+        }
+
+        async function fetchMonthData() {
+          state.loading = true;
+          state.error = null;
+          state.duplicateDates = [];
+          state.invalidRowCount = 0;
+          state.manualCopySlot = null;
+          renderAll();
+
+          var y = state.currentYear;
+          var m = state.currentMonth;
+          var trimmedUrl = (state.apiUrl || "").trim();
+
+          if (!trimmedUrl) {
+            setTimeout(function () {
+              var res = processRows(getDemoData(y, m), y, m);
+              state.activityMap = res.map;
+              state.duplicateDates = res.duplicates;
+              state.invalidRowCount = res.invalidCount;
+              state.loading = false;
+              renderAll();
+            }, 220);
+            return;
+          }
+
+          try {
+            var sep = trimmedUrl.indexOf("?") === -1 ? "?" : "&";
+            var requestUrl = trimmedUrl + sep + "month=" + m + "&year=" + y;
+
+            var controller = new AbortController();
+            var timeoutId = setTimeout(function () {
+              controller.abort();
+            }, 15000);
+
+            var response;
+            try {
+              response = await fetch(requestUrl, {
+                method: "GET",
+                signal: controller.signal
+              });
+            } finally {
+              clearTimeout(timeoutId);
+            }
+
+            if (!response.ok) {
+              throw new Error("Server merespons status " + response.status + ".");
+            }
+
+            var json = await response.json();
+            if (!json || json.success !== true) {
+              throw new Error(
+                (json && json.error && json.error.message) ||
+                  "Data aktivitas gagal dimuat."
+              );
+            }
+
+            var processed = processRows(json.data, y, m);
+            state.activityMap = processed.map;
+            state.duplicateDates = processed.duplicates;
+            state.invalidRowCount = processed.invalidCount;
+          } catch (err) {
+            state.error =
+              err && err.name === "AbortError"
+                ? "Koneksi timeout. Periksa jaringan atau URL Apps Script."
+                : (err && err.message) || "Data aktivitas gagal dimuat.";
+            state.activityMap = {};
+          } finally {
+            state.loading = false;
+            renderAll();
+          }
+        }
+
+        // ------------------------------------------------------------------
+        // CLIPBOARD COPY
+        // ------------------------------------------------------------------
+        function copyActivity(slotIndex, text) {
+          if (!text || text.trim().length === 0) return;
+          state.manualCopySlot = null;
+
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            navigator.clipboard
+              .writeText(text)
+              .then(function () {
+                onCopySuccess(slotIndex);
+              })
+              .catch(function () {
+                onCopyFail(slotIndex);
+              });
+          } else {
+            onCopyFail(slotIndex);
+          }
+        }
+
+        function onCopySuccess(slotIndex) {
+          state.copiedSlot = slotIndex;
+          showToast("Aktivitas berhasil disalin", "success");
+          renderActivityPanel();
+
+          if (copyResetTimer) clearTimeout(copyResetTimer);
+          copyResetTimer = setTimeout(function () {
+            state.copiedSlot = null;
+            renderActivityPanel();
+          }, 2000);
+        }
+
+        function onCopyFail(slotIndex) {
+          state.manualCopySlot = slotIndex;
+          showToast(
+            "Copy otomatis gagal. Blok dan salin teks secara manual.",
+            "error"
+          );
+          renderActivityPanel();
+        }
+
+        // ------------------------------------------------------------------
+        // RENDER FUNCTIONS
+        // ------------------------------------------------------------------
+        function renderHeaderStatus() {
+          if (state.error) {
+            elConnectionBadge.className =
+              "inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-medium border bg-rose-50 text-rose-700 border-rose-200";
+            elConnectionDot.className = "w-2 h-2 rounded-full bg-rose-500 shrink-0";
+            elConnectionLabel.textContent = "Koneksi Gagal";
+            elConnectionBadge.title = "Koneksi Gagal — klik untuk cek URL";
+          } else if (state.loading) {
+            elConnectionBadge.className =
+              "inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200";
+            elConnectionDot.className =
+              "w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0";
+            elConnectionLabel.textContent = "Memuat...";
+            elConnectionBadge.title = "Memuat data...";
+          } else if (!state.apiUrl) {
+            elConnectionBadge.className =
+              "inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200";
+            elConnectionDot.className = "w-2 h-2 rounded-full bg-amber-500 shrink-0";
+            elConnectionLabel.textContent = "Mode Demo";
+            elConnectionBadge.title = "Mode Demo — klik untuk hubungkan Sheets";
+          } else {
+            elConnectionBadge.className =
+              "inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200";
+            elConnectionDot.className = "w-2 h-2 rounded-full bg-emerald-500 shrink-0";
+            elConnectionLabel.textContent = "Sheets Terhubung";
+            elConnectionBadge.title = "Sheets Terhubung";
+          }
+
+          var activeCls =
+            "px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-all bg-slate-900 text-white shadow-sm";
+          var inactiveCls =
+            "px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900";
+          elBtnMode5.className = state.workdayMode === 5 ? activeCls : inactiveCls;
+          elBtnMode6.className = state.workdayMode === 6 ? activeCls : inactiveCls;
+
+          elBtnReload.disabled = state.loading;
+          if (state.loading) {
+            elReloadIcon.classList.add("animate-spin-fast");
+          } else {
+            elReloadIcon.classList.remove("animate-spin-fast");
+          }
+        }
+
+        function renderWarnings() {
+          if (state.duplicateDates.length === 0 && state.invalidRowCount === 0) {
+            elWarningBanner.classList.add("hidden");
+            return;
+          }
+          var html = "";
+          if (state.duplicateDates.length > 0) {
+            html +=
+              "<p><span class='font-semibold'>Tanggal duplikat terdeteksi:</span> " +
+              escapeHTML(state.duplicateDates.join(", ")) +
+              ". Baris pertama dipertahankan.</p>";
+          }
+          if (state.invalidRowCount > 0) {
+            html +=
+              "<p><span class='font-semibold'>" +
+              state.invalidRowCount +
+              " baris</span> memiliki format tanggal tidak valid dan diabaikan.</p>";
+          }
+          elWarningContent.innerHTML = html;
+          elWarningBanner.classList.remove("hidden");
+        }
+
+        function renderMonthlyDashboard() {
+          var MIN_TARGET = 40;
+          var MAX_LIMIT = 50;
+          var monthLabel =
+            MONTH_NAMES[state.currentMonth - 1] + " " + state.currentYear;
+
+          if (state.loading) {
+            elMonthlyDashboard.innerHTML =
+              '<div class="animate-pulse space-y-2.5">' +
+              '<div class="flex items-center justify-between gap-3">' +
+              '<div class="h-4 w-40 bg-slate-200 rounded"></div>' +
+              '<div class="h-6 w-24 bg-slate-200 rounded-full"></div>' +
+              "</div>" +
+              '<div class="h-2 w-full bg-slate-100 rounded-full"></div>' +
+              "</div>";
+            return;
+          }
+
+          var totalActivities = 0;
+          var filledDays = 0;
+          var dates = Object.keys(state.activityMap);
+          for (var i = 0; i < dates.length; i++) {
+            var acts = state.activityMap[dates[i]];
+            if (!Array.isArray(acts)) continue;
+            var dayCount = 0;
+            for (var j = 0; j < acts.length; j++) {
+              if (acts[j] && acts[j].trim().length > 0) dayCount++;
+            }
+            if (dayCount > 0) {
+              filledDays++;
+              totalActivities += dayCount;
+            }
+          }
+
+          var progressPct = Math.min(100, Math.round((totalActivities / MAX_LIMIT) * 100));
+          var statusText, statusBadgeCls, barCls, helperText;
+
+          if (totalActivities > MAX_LIMIT) {
+            statusText = "Melebihi Batas (+" + (totalActivities - MAX_LIMIT) + ")";
+            statusBadgeCls = "bg-rose-50 text-rose-700 border-rose-200";
+            barCls = "bg-rose-500";
+            helperText = "Total aktivitas melewati batas maksimal " + MAX_LIMIT + ".";
+          } else if (totalActivities >= MIN_TARGET) {
+            var sisa = MAX_LIMIT - totalActivities;
+            statusText = "Terpenuhi";
+            statusBadgeCls = "bg-emerald-50 text-emerald-700 border-emerald-200";
+            barCls = "bg-emerald-600";
+            helperText =
+              sisa > 0
+                ? "Target minimal " + MIN_TARGET + " terpenuhi. Sisa kuota: " + sisa + "."
+                : "Target minimal terpenuhi & mencapai batas maksimal " + MAX_LIMIT + ".";
+          } else {
+            var kurang = MIN_TARGET - totalActivities;
+            statusText = "Kurang " + kurang + " lagi";
+            statusBadgeCls = "bg-amber-50 text-amber-800 border-amber-200";
+            barCls = "bg-amber-500";
+            helperText = "Butuh minimal " + kurang + " aktivitas lagi untuk target " + MIN_TARGET + ".";
+          }
+
+          elMonthlyDashboard.innerHTML =
+            '<div class="flex items-center justify-between gap-2 mb-2 sm:mb-3">' +
+            '<div class="min-w-0">' +
+            '<p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase tracking-wider truncate">Aktivitas — ' +
+            escapeHTML(monthLabel) +
+            "</p>" +
+            '<div class="flex items-baseline gap-1.5 sm:gap-2 mt-0.5 flex-wrap">' +
+            '<span class="text-xl sm:text-2xl font-bold text-slate-900">' +
+            totalActivities +
+            "</span>" +
+            '<span class="text-[11px] sm:text-xs font-medium text-slate-500">/ ' +
+            MAX_LIMIT +
+            " maks (min " +
+            MIN_TARGET +
+            ") · " +
+            filledDays +
+            " hari</span>" +
+            "</div></div>" +
+            '<span class="inline-flex items-center px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold border shrink-0 ' +
+            statusBadgeCls +
+            '">' +
+            escapeHTML(statusText) +
+            "</span>" +
+            "</div>" +
+            '<div class="relative h-2 sm:h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">' +
+            '<div class="h-full rounded-full transition-all duration-300 ' +
+            barCls +
+            '" style="width:' +
+            progressPct +
+            '%"></div>' +
+            '<div title="Batas Minimal 40" class="absolute top-0 bottom-0 w-0.5 bg-slate-900/40" style="left:80%"></div>' +
+            "</div>" +
+            '<div class="mt-1.5 sm:mt-2 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-500">' +
+            "<span>" +
+            escapeHTML(helperText) +
+            "</span>" +
+            '<span class="hidden sm:inline font-medium text-slate-600 shrink-0">Min 40 · Maks 50</span>' +
+            "</div>";
+        }
+
+        function renderCalendar() {
+          elCalendarTitle.textContent =
+            MONTH_NAMES[state.currentMonth - 1] + " " + state.currentYear;
+          elCalendarSubtitle.textContent =
+            "Jadwal " +
+            state.workdayMode +
+            " hari kerja (" +
+            (state.workdayMode === 5 ? "Sen–Jum" : "Sen–Sab") +
+            ")";
+
+          var headersHtml = "";
+          for (var h = 0; h < DAY_HEADERS.length; h++) {
+            var isHol = h === 6 || (h === 5 && state.workdayMode === 5);
+            headersHtml +=
+              '<div class="text-center text-xs font-semibold py-1.5 ' +
+              (isHol ? "text-slate-400" : "text-slate-600") +
+              '">' +
+              DAY_HEADERS[h] +
+              "</div>";
+          }
+          elCalendarHeaders.innerHTML = headersHtml;
+
+          if (state.loading) {
+            var skel = "";
+            for (var s = 0; s < 35; s++) {
+              skel += '<div class="h-11 sm:h-12 rounded-xl bg-slate-100 animate-pulse"></div>';
+            }
+            elCalendarGrid.innerHTML = skel;
+            return;
+          }
+
+          var firstDayJS = new Date(state.currentYear, state.currentMonth - 1, 1).getDay();
+          var startOffset = (firstDayJS + 6) % 7;
+          var daysInMonth = new Date(state.currentYear, state.currentMonth, 0).getDate();
+          var cellsHtml = "";
+
+          for (var e = 0; e < startOffset; e++) {
+            cellsHtml += '<div class="h-11 sm:h-12"></div>';
+          }
+
+          for (var day = 1; day <= daysInMonth; day++) {
+            var iso = formatISODate(state.currentYear, state.currentMonth, day);
+            var dt = new Date(state.currentYear, state.currentMonth - 1, day);
+            var row = state.activityMap[iso];
+            var hasData =
+              Array.isArray(row) &&
+              row.some(function (t) {
+                return t.trim().length > 0;
+              });
+            var isSel = iso === state.selectedDate;
+            var isTod = iso === today.iso;
+            var isWork = isWorkday(dt, state.workdayMode);
+
+            var cls =
+              "relative h-11 sm:h-12 w-full rounded-xl flex flex-col items-center justify-center text-sm font-medium active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 ";
+
+            if (isSel) {
+              cls += "bg-emerald-600 text-white shadow-sm font-semibold";
+            } else if (isWork) {
+              cls +=
+                "bg-white text-slate-800 hover:bg-emerald-50 hover:text-emerald-800 border border-transparent hover:border-emerald-200";
+            } else {
+              cls +=
+                "bg-slate-50/80 text-slate-400 hover:bg-slate-100 hover:text-slate-600 border border-transparent";
+            }
+
+            if (isTod && !isSel) {
+              cls += " ring-2 ring-emerald-500 ring-inset";
+            }
+
+            var dotHtml = hasData
+              ? '<span class="w-1.5 h-1.5 rounded-full ' +
+                (isSel ? "bg-white" : "bg-emerald-500") +
+                '"></span>'
+              : "";
+
+            cellsHtml +=
+              '<button type="button" data-iso="' +
+              iso +
+              '" aria-pressed="' +
+              (isSel ? "true" : "false") +
+              '" class="' +
+              cls +
+              '"><span class="leading-none">' +
+              day +
+              '</span><span class="mt-1 h-1.5 flex items-center justify-center">' +
+              dotHtml +
+              "</span></button>";
+          }
+
+          elCalendarGrid.innerHTML = cellsHtml;
+        }
+
+        function renderActivityPanel() {
+          elSelectedDateTitle.textContent = formatIndonesianDate(state.selectedDate);
+
+          var selObj = parseISODate(state.selectedDate);
+          var isWork = isWorkday(selObj, state.workdayMode);
+          var badgesHtml = "";
+
+          if (state.selectedDate === today.iso) {
+            badgesHtml +=
+              '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Hari Ini</span>';
+          }
+          if (isWork) {
+            badgesHtml +=
+              '<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white">Hari Kerja</span>';
+          } else {
+            badgesHtml +=
+              '<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">Hari Libur</span>';
+          }
+          elSelectedDateBadges.innerHTML = badgesHtml;
+
+          if (state.error) {
+            elActivityContainer.innerHTML =
+              '<div class="bg-white rounded-2xl border border-rose-200 shadow-sm p-6 text-center space-y-3">' +
+              '<div class="space-y-1 max-w-md mx-auto">' +
+              '<h3 class="text-base font-bold text-slate-900">Gagal Memuat Data Aktivitas</h3>' +
+              '<p class="text-sm text-slate-600">' +
+              escapeHTML(state.error) +
+              "</p></div>" +
+              '<div class="pt-2 flex flex-wrap items-center justify-center gap-2">' +
+              '<button id="btn-retry-fetch" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Coba Lagi (Retry)</button>' +
+              '<button id="btn-open-settings-err" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cek URL Sheets</button>' +
+              "</div></div>";
+            document.getElementById("btn-retry-fetch").addEventListener("click", fetchMonthData);
+            document.getElementById("btn-open-settings-err").addEventListener("click", openSettings);
+            return;
+          }
+
+          if (state.loading) {
+            var skelCards = "";
+            for (var k = 0; k < 4; k++) {
+              skelCards +=
+                '<div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 animate-pulse space-y-3">' +
+                '<div class="flex items-center justify-between"><div class="h-4 w-28 bg-slate-200 rounded"></div><div class="h-9 w-24 bg-slate-200 rounded-lg"></div></div>' +
+                '<div class="space-y-2"><div class="h-3.5 w-full bg-slate-100 rounded"></div><div class="h-3.5 w-4/5 bg-slate-100 rounded"></div></div>' +
+                "</div>";
+            }
+            elActivityContainer.innerHTML = skelCards;
+            return;
+          }
+
+          var inCurrentMonth =
+            selObj.getFullYear() === state.currentYear &&
+            selObj.getMonth() + 1 === state.currentMonth;
+
+          if (!inCurrentMonth) {
+            elActivityContainer.innerHTML =
+              '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center space-y-2">' +
+              '<h3 class="text-base font-semibold text-slate-900">Pilih tanggal pada bulan ' +
+              escapeHTML(MONTH_NAMES[state.currentMonth - 1] + " " + state.currentYear) +
+              "</h3>" +
+              '<p class="text-sm text-slate-500">Klik salah satu tanggal di kalender untuk melihat dan menyalin aktivitasnya.</p>' +
+              "</div>";
+            return;
+          }
+
+          var activities = state.activityMap[state.selectedDate];
+          if (!activities) {
+            elActivityContainer.innerHTML =
+              '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center space-y-2">' +
+              '<h3 class="text-base font-semibold text-slate-900">Aktivitas belum tersedia</h3>' +
+              '<p class="text-sm text-slate-500">Belum ada catatan aktivitas untuk <span class="font-medium text-slate-700">' +
+              escapeHTML(formatIndonesianDate(state.selectedDate)) +
+              "</span> di Google Sheets.</p>" +
+              "</div>";
+            return;
+          }
+
+          var cardsHtml = "";
+          for (var idx = 0; idx < 4; idx++) {
+            var text = activities[idx] || "";
+            var isEmpty = text.trim().length === 0;
+            var isCopied = state.copiedSlot === idx;
+            var showManual = state.manualCopySlot === idx;
+            var slotNum = idx + 1;
+
+            var cardCls =
+              "bg-white rounded-2xl border transition-colors p-4 sm:p-5 " +
+              (isEmpty
+                ? "border-slate-200/80 bg-slate-50/50"
+                : isCopied
+                ? "border-emerald-400 ring-1 ring-emerald-200 shadow-sm"
+                : "border-slate-200 shadow-sm hover:border-slate-300");
+
+            var numCls =
+              "inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-bold " +
+              (isEmpty
+                ? "bg-slate-200 text-slate-500"
+                : "bg-emerald-50 text-emerald-700 border border-emerald-200");
+
+            var bodyHtml = "";
+            if (isEmpty) {
+              bodyHtml = '<p class="text-sm italic text-slate-400">Slot aktivitas kosong.</p>';
+            } else if (showManual) {
+              var rowsCount = Math.min(8, Math.max(2, text.split("\n").length + 1));
+              bodyHtml =
+                '<div class="space-y-1.5">' +
+                '<p class="text-xs font-medium text-rose-600">Clipboard tidak tersedia. Blok teks di bawah lalu salin manual:</p>' +
+                '<textarea readonly rows="' +
+                rowsCount +
+                '" onfocus="this.select()" class="w-full rounded-lg border border-rose-300 bg-rose-50/30 p-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">' +
+                escapeHTML(text) +
+                "</textarea></div>";
+            } else {
+              bodyHtml =
+                '<p class="text-sm sm:text-[15px] leading-relaxed text-slate-700 whitespace-pre-wrap break-words select-text">' +
+                escapeHTML(text) +
+                "</p>";
+            }
+
+            var btnCls =
+              "w-full sm:w-auto min-h-[44px] px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all " +
+              (isEmpty
+                ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
+                : isCopied
+                ? "bg-emerald-600 text-white shadow-sm"
+                : "bg-slate-900 hover:bg-emerald-700 text-white shadow-sm");
+
+            var btnLabel = isCopied ? "Tersalin" : "Copy";
+
+            cardsHtml +=
+              '<article class="' +
+              cardCls +
+              '"><div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">' +
+              '<div class="flex-1 min-w-0 space-y-2">' +
+              '<div class="flex items-center gap-2">' +
+              '<span class="' +
+              numCls +
+              '">' +
+              slotNum +
+              "</span>" +
+              '<h3 class="text-sm font-semibold text-slate-800">Aktivitas ' +
+              slotNum +
+              "</h3></div>" +
+              bodyHtml +
+              '</div><div class="sm:shrink-0 pt-1 sm:pt-0">' +
+              '<button type="button" data-copy-slot="' +
+              idx +
+              '" ' +
+              (isEmpty ? "disabled" : "") +
+              ' class="' +
+              btnCls +
+              '">' +
+              btnLabel +
+              "</button></div></div></article>";
+          }
+
+          elActivityContainer.innerHTML = cardsHtml;
+        }
+
+        function renderAll() {
+          renderHeaderStatus();
+          renderWarnings();
+          renderMonthlyDashboard();
+          renderCalendar();
+          renderActivityPanel();
+        }
+
+        // ------------------------------------------------------------------
+        // EVENT LISTENERS
+        // ------------------------------------------------------------------
+        elBtnMode5.addEventListener("click", function () {
+          state.workdayMode = 5;
+          savePrefs();
+          renderAll();
+        });
+
+        elBtnMode6.addEventListener("click", function () {
+          state.workdayMode = 6;
+          savePrefs();
+          renderAll();
+        });
+
+        elBtnReload.addEventListener("click", fetchMonthData);
+        elBtnSettings.addEventListener("click", openSettings);
+        elConnectionBadge.addEventListener("click", openSettings);
+        document.getElementById("btn-close-settings").addEventListener("click", closeSettings);
+        document.getElementById("btn-cancel-settings").addEventListener("click", closeSettings);
+
+        document.getElementById("btn-reset-demo").addEventListener("click", function () {
+          elInputApiUrl.value = "";
+        });
+
+        elSettingsForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          state.apiUrl = elInputApiUrl.value.trim();
+          savePrefs();
+          closeSettings();
+          showToast(
+            state.apiUrl ? "URL Google Sheets disimpan." : "Beralih ke Mode Demo.",
+            "success"
+          );
+          fetchMonthData();
+        });
+
+        document.getElementById("btn-prev").addEventListener("click", function () {
+          if (state.currentMonth === 1) {
+            state.currentMonth = 12;
+            state.currentYear -= 1;
+          } else {
+            state.currentMonth -= 1;
+          }
+          fetchMonthData();
+        });
+
+        document.getElementById("btn-next").addEventListener("click", function () {
+          if (state.currentMonth === 12) {
+            state.currentMonth = 1;
+            state.currentYear += 1;
+          } else {
+            state.currentMonth += 1;
+          }
+          fetchMonthData();
+        });
+
+        document.getElementById("btn-today").addEventListener("click", function () {
+          var now = getTodayInfo();
+          var monthChanged =
+            state.currentYear !== now.year || state.currentMonth !== now.month;
+          state.currentYear = now.year;
+          state.currentMonth = now.month;
+          state.selectedDate = now.iso;
+          state.copiedSlot = null;
+          state.manualCopySlot = null;
+          savePrefs();
+          if (monthChanged) {
+            fetchMonthData();
+          } else {
+            renderAll();
+          }
+        });
+
+        elCalendarGrid.addEventListener("click", function (e) {
+          var btn = e.target.closest("button[data-iso]");
+          if (!btn) return;
+          state.selectedDate = btn.getAttribute("data-iso");
+          state.copiedSlot = null;
+          state.manualCopySlot = null;
+          savePrefs();
+          renderAll();
+
+          if (window.innerWidth < 1024 && elActivityPanel) {
+            elActivityPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        });
+
+        document
+          .getElementById("btn-back-calendar")
+          .addEventListener("click", function () {
+            if (elCalendarSection) {
+              elCalendarSection.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          });
+
+        elActivityContainer.addEventListener("click", function (e) {
+          var btn = e.target.closest("button[data-copy-slot]");
+          if (!btn || btn.disabled) return;
+          var idx = parseInt(btn.getAttribute("data-copy-slot"), 10);
+          var acts = state.activityMap[state.selectedDate];
+          if (acts && acts[idx]) {
+            copyActivity(idx, acts[idx]);
+          }
+        });
+
+        // Initial load
+        fetchMonthData();
+      })();
+    </script>
+  </body>
+</html>
